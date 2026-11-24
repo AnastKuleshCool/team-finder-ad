@@ -59,8 +59,9 @@
         .then(resp => resp.json())
         .then(data => {
           if (data.status !== "ok") {
-            if (window.toast) window.toast("Ошибка при изменении участия", { type: 'error' });
-            else alert("Ошибка при изменении участия");
+            const message = data.message || "Ошибка при изменении участия";
+            if (window.toast) window.toast(message, { type: 'error' });
+            else alert(message);
             return;
           }
 
@@ -73,15 +74,24 @@
             const a = document.createElement("a");
             a.href = `/users/${userId}`;
             a.id = `participant-${userId}`;
-            a.innerHTML = `
-              <div class="participant-item">
-                <img src="${userAvatar}" alt="Аватар" class="participant-avatar">
-                <div class="participant-info">
-                  <span class="participant-name">${userName}</span>
-                  <span class="participant-role">Участник</span>
-                </div>
-              </div>
-            `;
+            // имя вставляю через textContent, чтобы оно не считалось html
+            const item = document.createElement("div");
+            item.className = "participant-item";
+            const img = document.createElement("img");
+            img.src = userAvatar;
+            img.alt = "Аватар";
+            img.className = "participant-avatar";
+            const info = document.createElement("div");
+            info.className = "participant-info";
+            const nameEl = document.createElement("span");
+            nameEl.className = "participant-name";
+            nameEl.textContent = userName;
+            const roleEl = document.createElement("span");
+            roleEl.className = "participant-role";
+            roleEl.textContent = "Участник";
+            info.append(nameEl, roleEl);
+            item.append(img, info);
+            a.appendChild(item);
             participantsList.appendChild(a);
 
             participantsCount.textContent = parseInt(participantsCount.textContent) + 1;

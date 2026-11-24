@@ -1,4 +1,7 @@
-/team_finder/media/
+# Загрузки пользователей и собранная статика
+/media/
+/staticfiles/
+.DS_Store
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

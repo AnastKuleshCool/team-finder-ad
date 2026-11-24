@@ -88,12 +88,9 @@
         const q = input.value.trim();
         if (!q) return;
 
-        const first = suggestions.querySelector("li");
-        if (first && first.dataset.id) {
-          await addSkillById(first.dataset.id);
-        } else {
-          await addSkillByName(q);
-        }
+        // по Enter добавляю именно то, что ввели: сервер сам найдёт
+        // такой навык без учёта регистра или создаст новый
+        await addSkillByName(q);
         hideInput();
       }
       if (e.key === "Escape") {
@@ -119,6 +116,14 @@
         });
         if (res.ok) {
           chip.remove();
+          if (!container.querySelector(".skill-chip")) {
+            const empty = document.createElement("span");
+            empty.className = "skill-empty";
+            empty.textContent = "Навыки не указаны";
+            container.insertBefore(empty, addBtn);
+          }
+        } else {
+          showError("Не удалось удалить навык");
         }
       }
     });
@@ -132,10 +137,7 @@
         },
         body: JSON.stringify({ skill_id: skillId }),
       });
-      if (res.ok) {
-        const skill = await res.json();
-        appendChip(skill.id, skill.name);
-      }
+      await handleAddResponse(res);
     }
 
     async function addSkillByName(name) {
@@ -147,10 +149,21 @@
         },
         body: JSON.stringify({ name }),
       });
+      await handleAddResponse(res);
+    }
+
+    async function handleAddResponse(res) {
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const skill = await res.json();
-        appendChip(skill.id, skill.name);
+        appendChip(data.skill_id, data.name);
+      } else {
+        showError(data.message || "Не удалось добавить навык");
       }
+    }
+
+    function showError(message) {
+      if (window.toast) window.toast(message, { type: "error" });
+      else alert(message);
     }
 
     function appendChip(id, name) {
@@ -159,7 +172,15 @@
       const chip = document.createElement("span");
       chip.className = "skill-chip";
       chip.dataset.id = id;
-      chip.innerHTML = `${name} <button type="button" class="remove-skill-btn" aria-label="Удалить" title="Удалить">×</button>`;
+      // название вводит пользователь, поэтому вставляю как текст, а не как html
+      chip.appendChild(document.createTextNode(name + " "));
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "remove-skill-btn";
+      removeBtn.setAttribute("aria-label", "Удалить");
+      removeBtn.title = "Удалить";
+      removeBtn.textContent = "×";
+      chip.appendChild(removeBtn);
 
       container.insertBefore(chip, addBtn);
 
