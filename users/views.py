@@ -7,7 +7,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.paginator import Paginator
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -28,8 +28,6 @@ def register(request):
     form = RegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.save()
-        # в функциональном описании и чек-листе после регистрации идём на вход,
-        # в рекомендациях было по-другому, выбор описан в README
         return redirect("users:login")
     return render(request, "users/register.html", {"form": form})
 
@@ -94,13 +92,13 @@ def user_list(request):
     participants = User.objects.order_by("-id")
     active_skill = request.GET.get("skill", "").strip() or None
     if active_skill:
-        # точное совпадение по названию, как написано в описании фильтра
+        # точное совпадение по названию как написано в описании фильтра
         participants = participants.filter(skills__name=active_skill)
 
     page_obj = Paginator(participants, settings.ITEMS_PER_PAGE).get_page(
         request.GET.get("page")
     )
-    # добавляется к ссылкам пагинации, чтобы фильтр не терялся на других страницах
+    # добавляется к ссылкам пагинации чтобы фильтр не терялся на других страницах
     query_prefix = urlencode({"skill": active_skill}) + "&" if active_skill else ""
     context = {
         "participants": participants,
@@ -127,31 +125,18 @@ def skill_autocomplete(request):
 
 
 def _read_request_data(request):
-    # skills.js шлёт json, но обычную форму тоже принимаю
-    if request.content_type == "application/json":
-        try:
-            data = json.loads(request.body or b"{}")
-        except (ValueError, UnicodeDecodeError):
-            return None
-        return data if isinstance(data, dict) else None
-    return request.POST
-
-
-def _get_or_create_skill(name):
-    # ищу навык без учёта регистра, если нет, то создаю. возвращает (skill, created)
-    skill = Skill.objects.filter(name__iexact=name).first()
-    if skill:
-        return skill, False
+    if request.content_type != "application/json":
+        return request.POST
     try:
-        with transaction.atomic():
-            return Skill.objects.create(name=name), True
-    except IntegrityError:
-        # на случай, если такой же навык успел создать другой запрос
-        return Skill.objects.get(name__iexact=name), False
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 @require_POST
 @json_login_required
+@transaction.atomic
 def add_skill(request, user_id):
     if request.user.pk != user_id:
         return json_error("Можно изменять только свои навыки", status=403)
@@ -164,36 +149,30 @@ def add_skill(request, user_id):
     name = data.get("name")
     created = False
     if skill_id not in (None, ""):
-        # только обычные цифры: isdigit() пропускает "²", и потом int() падает
-        if isinstance(skill_id, bool) or not re.fullmatch(r"[0-9]+", str(skill_id)):
+        if not re.fullmatch(r"[0-9]+", str(skill_id)):
             return json_error("Некорректный skill_id")
-        skill = Skill.objects.filter(pk=int(skill_id)).first()
+        skill = Skill.objects.filter(pk=skill_id).first()
         if skill is None:
             return json_error("Навык не найден", status=404)
     elif isinstance(name, str) and name.strip():
         name = " ".join(name.split())
         if not name.isprintable():
-            # управляющие символы (например NUL) postgres не сохраняет, будет 500
             return json_error("Название навыка содержит недопустимые символы")
         max_length = Skill._meta.get_field("name").max_length
         if len(name) > max_length:
             return json_error(f"Название навыка длиннее {max_length} символов")
-        skill, created = _get_or_create_skill(name)
+        skill, created = Skill.objects.get_or_create(name__iexact=name, defaults={"name": name})
     else:
         return json_error("Укажите skill_id или name")
 
-    added = not request.user.skills.filter(pk=skill.pk).exists()
-    if added:
-        request.user.skills.add(skill)
-
+    _, added = User.skills.through.objects.get_or_create(user_id=user_id, skill=skill)
     return JsonResponse(
         {
             "skill_id": skill.pk,
-            "created": created,
-            "added": added,
-            # id и name нужны skills.js, чтобы нарисовать новый тег
             "id": skill.pk,
             "name": skill.name,
+            "created": created,
+            "added": added,
         },
         status=201 if created else 200,
     )
@@ -209,6 +188,5 @@ def remove_skill(request, user_id, skill_id):
         return json_error("Навык не найден", status=404)
     if not request.user.skills.filter(pk=skill.pk).exists():
         return json_error("У пользователя нет этого навыка", status=404)
-    # удаляю только связь, сам навык остаётся в базе для других
     request.user.skills.remove(skill)
     return JsonResponse({"status": "ok", "skill_id": skill.pk, "removed": True})

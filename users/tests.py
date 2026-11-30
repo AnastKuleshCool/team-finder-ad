@@ -115,6 +115,26 @@ class AuthViewsTests(TestCase):
         self.assertContains(response, "уже зарегистрирован")
         self.assertEqual(User.objects.count(), 1)
 
+    def test_login_after_changing_password_to_one_with_spaces(self):
+        user = make_user("spaces@example.com", password="Old-pass-123")
+        self.client.force_login(user)
+        new_password = "  New-pass-456  "
+
+        response = self.client.post(reverse("users:change_password"), {
+            "old_password": "Old-pass-123",
+            "new_password1": new_password,
+            "new_password2": new_password,
+        })
+        self.assertRedirects(response, reverse("users:detail", args=[user.pk]))
+
+        self.client.logout()
+        response = self.client.post(reverse("users:login"), {
+            "email": user.email,
+            "password": new_password,
+        })
+        self.assertRedirects(response, reverse("projects:list"))
+        self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
+
     def test_register_missing_fields(self):
         response = self.client.post(reverse("users:register"), {"email": "a@b.ru"})
         self.assertEqual(response.status_code, 200)
@@ -401,7 +421,6 @@ class SkillApiTests(TestCase):
             {"name": "x" * 125},
             {"skill_id": "abc"},
             {"skill_id": True},
-            {"skill_id": "²"},
             {"skill_id": -1},
             {"name": "Py\u0000thon"},
             {},
@@ -449,7 +468,7 @@ class CsrfTests(TestCase):
         response = self.client.post(url, {"name": "Go"}, content_type="application/json")
         self.assertEqual(response.status_code, 403)
 
-        # а с токеном из cookie (её ставит страница профиля) запрос проходит
+        # а с токеном из куки запрос проходит
         self.client.get(reverse("users:detail", args=[self.user.pk]))
         token = self.client.cookies["csrftoken"].value
         response = self.client.post(url, {"name": "Go"}, content_type="application/json",

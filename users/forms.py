@@ -7,7 +7,7 @@ MAX_AVATAR_SIZE = 5 * 1024 * 1024
 
 
 class RegistrationForm(forms.ModelForm):
-    password = forms.CharField(label="Пароль", widget=forms.PasswordInput)
+    password = forms.CharField(label="Пароль", widget=forms.PasswordInput, strip=False,)
 
     class Meta:
         model = User
@@ -37,7 +37,7 @@ class RegistrationForm(forms.ModelForm):
 
 class LoginForm(forms.Form):
     email = forms.EmailField(label="Email")
-    password = forms.CharField(label="Пароль", widget=forms.PasswordInput)
+    password = forms.CharField(label="Пароль", widget=forms.PasswordInput, strip=False,)
 
     error_messages = {"invalid_login": "Неверный email или пароль"}
 
