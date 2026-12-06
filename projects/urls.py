@@ -12,6 +12,6 @@ urlpatterns = [
     path("<int:project_id>/complete/", views.complete_project, name="complete"),
     path("<int:project_id>/toggle-participate/", views.toggle_participate,
          name="toggle_participate"),
-    # вариант без слеша из задания (APPEND_SLASH не перенаправляет POST)
+
     path("<int:project_id>/toggle-participate", views.toggle_participate),
 ]

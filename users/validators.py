@@ -12,7 +12,7 @@ GITHUB_HOSTS = {"github.com", "www.github.com"}
 
 def normalize_phone(value):
     # храню всё в виде +7..., чтобы 8... и +7... считались одним номером.
-    # пустой телефон делаю None: NULL в базе не равен другому NULL,
+    # пустой телефон делаю None, потому что NULL в базе не равен другому NULL,
     # поэтому unique не ругается на пользователей без телефона
     if value is None:
         return None

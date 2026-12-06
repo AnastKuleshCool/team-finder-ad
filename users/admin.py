@@ -19,7 +19,7 @@ class UserChangeAdminForm(UserChangeForm):
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    # наследуюсь от стандартного UserAdmin: в нём уже есть смена пароля
+    # наследую от стандартного UserAdmin в нём уже есть смена пароля
     # любого пользователя, а заблокировать можно снятием галочки "активен"
     form = UserChangeAdminForm
     add_form = UserCreationAdminForm

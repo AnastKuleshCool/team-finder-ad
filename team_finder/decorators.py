@@ -4,7 +4,7 @@ from django.http import JsonResponse
 
 
 def json_login_required(view):
-    # как login_required, только для fetch-запросов: обычный делает редирект
+    # как login_required только для fetch-запросов обычный делает редирект
     # на html-страницу входа, а js ждёт json, поэтому гостю отдаю 401
     @wraps(view)
     def wrapper(request, *args, **kwargs):

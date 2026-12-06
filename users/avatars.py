@@ -7,10 +7,9 @@ from django.core.files.base import ContentFile
 from PIL import Image, ImageDraw, ImageFont
 
 AVATAR_SIZE = 256
-# шрифт из стартового набора, кириллица в нём есть (проверено)
+
 FONT_PATH = settings.BASE_DIR / "static" / "fonts" / "Neue_Haas_Grotesk_Display_Pro_75_Bold.otf"
-# пастельные цвета, чтобы тёмную букву было хорошо видно,
-# а фон не был слишком ярким
+# пастельные цвета
 BACKGROUND_COLORS = [
     "#F3D9C4", "#D9E8D3", "#D4E4F1", "#E8D9EE",
     "#F4E7C1", "#D3ECE8", "#F2D4D7", "#DEDCF2",
@@ -22,7 +21,7 @@ def _load_font(size):
     try:
         return ImageFont.truetype(str(FONT_PATH), size)
     except OSError:
-        # если шрифт вдруг не найдётся, беру встроенный шрифт pillow
+        # если шрифт вдруг не найдётся
         return ImageFont.load_default(size=size)
 
 

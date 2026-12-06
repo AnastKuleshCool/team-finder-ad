@@ -18,7 +18,8 @@ def project_list(request):
     projects = Project.objects.select_related("owner").prefetch_related("participants")
     page_obj = Paginator(projects, settings.ITEMS_PER_PAGE).get_page(request.GET.get("page"))
     context = {
-        # в projects кладу только текущую страницу: шаблон делает {% if projects %},
+        # в projects кладу только текущую страницу
+        #  шаблон делает {% if projects %}
         # и весь queryset тогда загрузился бы целиком
         "projects": page_obj.object_list,
         "page_obj": page_obj,

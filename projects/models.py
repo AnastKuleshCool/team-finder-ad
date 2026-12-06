@@ -8,7 +8,7 @@ from users.validators import validate_github_url
 class Project(models.Model):
     STATUS_OPEN = "open"
     STATUS_CLOSED = "closed"
-    # значения как в задании, а подписи на русском,
+    # значения как в задании а подписи на русском,
     # потому что в форме в списке должно быть "Открыт"/"Закрыт"
     STATUS_CHOICES = [
         (STATUS_OPEN, "Открыт"),

@@ -4,8 +4,8 @@ from .models import Project
 
 
 class ProjectForm(forms.ModelForm):
-    # одна форма и для создания, и для редактирования.
-    # owner и participants специально не в форме: их ставит view,
+    # одна форма и для создания и для редактирования.
+    # owner и participants специально не в форме их ставит view
     # чтобы автора нельзя было подменить через POST
 
     class Meta:

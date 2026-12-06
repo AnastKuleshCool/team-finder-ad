@@ -3,8 +3,7 @@ from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# секреты и настройки бд берутся из .env, пример в .env_example
-
+# секреты и настройки бд берутся из .env
 SECRET_KEY = config("DJANGO_SECRET_KEY")
 
 DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)

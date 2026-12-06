@@ -55,7 +55,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     name = models.CharField("имя", max_length=124)
     surname = models.CharField("фамилия", max_length=124)
     avatar = models.ImageField("аватар", upload_to="avatars/")
-    # null=True, потому что при регистрации телефон не спрашивают.
+    # null=True потому что при регистрации телефон не спрашивают.
     # пустой телефон хранится как NULL, тогда unique проверяет только заполненные номера
     phone = models.CharField(
         "телефон", max_length=12, unique=True, null=True, blank=True,
