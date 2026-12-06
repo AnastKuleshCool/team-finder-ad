@@ -14,20 +14,22 @@ class UserCreationAdminForm(AdminUserCreationForm):
 class UserChangeAdminForm(UserChangeForm):
     class Meta:
         model = User
-        fields = "__all__"
+        fields = (
+            "email", "password", "name", "surname", "avatar", "about", "phone",
+            "github_url", "skills", "is_active", "is_staff", "is_superuser",
+            "groups", "user_permissions", "last_login",
+        )
 
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    # наследую от стандартного UserAdmin в нём уже есть смена пароля
-    # любого пользователя, а заблокировать можно снятием галочки "активен"
     form = UserChangeAdminForm
     add_form = UserCreationAdminForm
     list_display = ("id", "email", "name", "surname", "phone", "is_active", "is_staff")
     list_display_links = ("id", "email")
     list_filter = ("is_active", "is_staff", "is_superuser")
     search_fields = ("email", "name", "surname", "phone")
-    ordering = ("-id",)
+    ordering = User._meta.ordering
     filter_horizontal = ("skills", "groups", "user_permissions")
     fieldsets = (
         (None, {"fields": ("email", "password")}),

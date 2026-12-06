@@ -22,15 +22,7 @@
     <p class="project-card-description">{{ project.description|truncatechars:150 }}</p>
 
     <div class="project-card-footer">
-        <span class="project-status-black">
-            {% if project.status == "open" %}
-                Открыт
-            {% elif project.status == "closed" %}
-                Закрыт
-            {% else %}
-                {{ project.status }}
-            {% endif %}
-        </span>
+        <span class="project-status-black">{{ project.get_status_display }}</span>
         {% with count=project.participants.count %}
         <div class="project-participants">
             {% include 'includes/svg/participants.html' %}

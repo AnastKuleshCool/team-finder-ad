@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import authenticate, password_validation
 
-from .models import User
+from .models import Skill, User
 
 MAX_AVATAR_SIZE = 5 * 1024 * 1024
 
@@ -18,8 +18,6 @@ class RegistrationForm(forms.ModelForm):
 
     def _post_clean(self):
         super()._post_clean()
-        # проверяю пароль уже после заполнения instance, чтобы валидатор
-        # похожести на личные данные видел имя и email
         password = self.cleaned_data.get("password")
         if password:
             try:
@@ -63,7 +61,6 @@ class ProfileForm(forms.ModelForm):
         model = User
         fields = ("name", "surname", "avatar", "about", "phone", "github_url")
         widgets = {
-            # обычный FileInput, потому что превью и кнопку "Заменить" рисует шаблон
             "avatar": forms.FileInput(attrs={"accept": "image/*"}),
             "about": forms.Textarea(attrs={"rows": 4}),
             "phone": forms.TextInput(attrs={"placeholder": "+7XXXXXXXXXX"}),
@@ -75,3 +72,17 @@ class ProfileForm(forms.ModelForm):
         if avatar and getattr(avatar, "size", 0) > MAX_AVATAR_SIZE:
             raise forms.ValidationError("Размер аватара не должен превышать 5 МБ.")
         return avatar
+
+
+class SkillNameField(forms.CharField):
+    def to_python(self, value):
+        if not isinstance(value, str):
+            raise forms.ValidationError("Укажите название навыка")
+        name = " ".join(value.split())
+        if name and not name.isprintable():
+            raise forms.ValidationError("Название навыка содержит недопустимые символы")
+        return super().to_python(name)
+
+
+class SkillNameForm(forms.Form):
+    name = Skill._meta.get_field("name").formfield(form_class=SkillNameField)

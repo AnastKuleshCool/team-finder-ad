@@ -1,21 +1,23 @@
 from functools import wraps
+from http import HTTPStatus
 
+from django.contrib.auth.decorators import user_passes_test
 from django.http import JsonResponse
+
+anonymous_required = user_passes_test(
+    lambda user: user.is_anonymous, login_url="projects:list", redirect_field_name=None,
+)
 
 
 def json_login_required(view):
-    # как login_required только для fetch-запросов обычный делает редирект
-    # на html-страницу входа, а js ждёт json, поэтому гостю отдаю 401
     @wraps(view)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return JsonResponse(
-                {"status": "error", "message": "Требуется авторизация"}, status=401
-            )
+            return json_error("Требуется авторизация", status=HTTPStatus.UNAUTHORIZED)
         return view(request, *args, **kwargs)
 
     return wrapper
 
 
-def json_error(message, status=400):
+def json_error(message, status=HTTPStatus.BAD_REQUEST):
     return JsonResponse({"status": "error", "message": message}, status=status)

@@ -88,8 +88,6 @@
         const q = input.value.trim();
         if (!q) return;
 
-        // по Enter добавляю именно то, что ввели: сервер сам найдёт
-        // такой навык без учёта регистра или создаст новый
         await addSkillByName(q);
         hideInput();
       }
@@ -172,7 +170,7 @@
       const chip = document.createElement("span");
       chip.className = "skill-chip";
       chip.dataset.id = id;
-      // название вводит пользователь, поэтому вставляю как текст, а не как html
+
       chip.appendChild(document.createTextNode(name + " "));
       const removeBtn = document.createElement("button");
       removeBtn.type = "button";

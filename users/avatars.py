@@ -9,7 +9,6 @@ from PIL import Image, ImageDraw, ImageFont
 AVATAR_SIZE = 256
 
 FONT_PATH = settings.BASE_DIR / "static" / "fonts" / "Neue_Haas_Grotesk_Display_Pro_75_Bold.otf"
-# пастельные цвета
 BACKGROUND_COLORS = [
     "#F3D9C4", "#D9E8D3", "#D4E4F1", "#E8D9EE",
     "#F4E7C1", "#D3ECE8", "#F2D4D7", "#DEDCF2",
@@ -21,12 +20,10 @@ def _load_font(size):
     try:
         return ImageFont.truetype(str(FONT_PATH), size)
     except OSError:
-        # если шрифт вдруг не найдётся
         return ImageFont.load_default(size=size)
 
 
 def generate_avatar(name):
-    # картинка с первой буквой имени на однотонном фоне
     letter = (name or "").strip()[:1].upper() or "?"
     image = Image.new("RGB", (AVATAR_SIZE, AVATAR_SIZE), random.choice(BACKGROUND_COLORS))
     draw = ImageDraw.Draw(image)

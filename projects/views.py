@@ -1,7 +1,7 @@
-from django.conf import settings
+from http import HTTPStatus
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,6 +9,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from team_finder.decorators import json_error, json_login_required
+from team_finder.pagination import paginate
 
 from .forms import ProjectForm
 from .models import Project
@@ -16,11 +17,8 @@ from .models import Project
 
 def project_list(request):
     projects = Project.objects.select_related("owner").prefetch_related("participants")
-    page_obj = Paginator(projects, settings.ITEMS_PER_PAGE).get_page(request.GET.get("page"))
+    page_obj = paginate(projects, request.GET.get("page", 1))
     context = {
-        # в projects кладу только текущую страницу
-        #  шаблон делает {% if projects %}
-        # и весь queryset тогда загрузился бы целиком
         "projects": page_obj.object_list,
         "page_obj": page_obj,
         "query_prefix": "",
@@ -39,16 +37,16 @@ def project_detail(request, project_id):
 
 @login_required
 def create_project(request):
-    form = ProjectForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            project = form.save(commit=False)
-            project.owner = request.user
-            project.save()
-            # автор сразу становится участником своего проекта
-            project.participants.add(request.user)
-        return redirect(project)
-    return render(request, "projects/create-project.html", {"form": form, "is_edit": False})
+    form = ProjectForm(request.POST if request.method == "POST" else None)
+    if not form.is_valid():
+        return render(request, "projects/create-project.html", {"form": form, "is_edit": False})
+
+    with transaction.atomic():
+        project = form.save(commit=False)
+        project.owner = request.user
+        project.save()
+        project.participants.add(request.user)
+    return redirect(project)
 
 
 @login_required
@@ -56,15 +54,15 @@ def edit_project(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
     if project.owner_id != request.user.pk:
         raise PermissionDenied("Редактировать проект может только автор")
-    form = ProjectForm(request.POST or None, instance=project)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        return redirect(project)
-    return render(request, "projects/create-project.html", {"form": form, "is_edit": True})
+    form = ProjectForm(request.POST if request.method == "POST" else None, instance=project)
+    if not form.is_valid():
+        return render(request, "projects/create-project.html", {"form": form, "is_edit": True})
+
+    form.save()
+    return redirect(project)
 
 
 def _get_project_or_none(project_id):
-    # для fetch нужен json, а get_object_or_404 отдал бы html-страницу 404
     return Project.objects.filter(pk=project_id).first()
 
 
@@ -73,12 +71,12 @@ def _get_project_or_none(project_id):
 def complete_project(request, project_id):
     project = _get_project_or_none(project_id)
     if project is None:
-        return json_error("Проект не найден", status=404)
+        return json_error("Проект не найден", status=HTTPStatus.NOT_FOUND)
     if project.owner_id != request.user.pk:
-        return json_error("Завершить проект может только автор", status=403)
-    if project.status != Project.STATUS_OPEN:
+        return json_error("Завершить проект может только автор", status=HTTPStatus.FORBIDDEN)
+    if project.status != Project.Status.OPEN:
         return json_error("Проект уже завершён")
-    project.status = Project.STATUS_CLOSED
+    project.status = Project.Status.CLOSED
     project.save(update_fields=["status"])
     return JsonResponse({"status": "ok", "project_status": project.status})
 
@@ -88,7 +86,7 @@ def complete_project(request, project_id):
 def toggle_participate(request, project_id):
     project = _get_project_or_none(project_id)
     if project is None:
-        return json_error("Проект не найден", status=404)
+        return json_error("Проект не найден", status=HTTPStatus.NOT_FOUND)
     if project.owner_id == request.user.pk:
         return json_error("Автор не может отказаться от участия в своём проекте")
 
@@ -96,7 +94,7 @@ def toggle_participate(request, project_id):
         project.participants.remove(request.user)
         is_participant = False
     else:
-        if project.status != Project.STATUS_OPEN:
+        if project.status != Project.Status.OPEN:
             return json_error("Проект закрыт, вступить в него нельзя")
         project.participants.add(request.user)
         is_participant = True

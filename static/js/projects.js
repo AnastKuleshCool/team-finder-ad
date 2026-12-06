@@ -74,7 +74,7 @@
             const a = document.createElement("a");
             a.href = `/users/${userId}`;
             a.id = `participant-${userId}`;
-            // имя вставляю через textContent, чтобы оно не считалось html
+
             const item = document.createElement("div");
             item.className = "participant-item";
             const img = document.createElement("img");

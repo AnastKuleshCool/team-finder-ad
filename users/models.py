@@ -6,16 +6,20 @@ from django.urls import reverse
 from .avatars import generate_avatar
 from .validators import normalize_phone, validate_github_url, validate_phone
 
+SKILL_NAME_MAX_LENGTH = 124
+USER_NAME_MAX_LENGTH = 124
+PHONE_MAX_LENGTH = 12
+ABOUT_MAX_LENGTH = 256
+
 
 class Skill(models.Model):
-    name = models.CharField("название", max_length=124)
+    name = models.CharField("название", max_length=SKILL_NAME_MAX_LENGTH)
 
     class Meta:
         verbose_name = "навык"
         verbose_name_plural = "навыки"
         ordering = ("name",)
         constraints = [
-            # чтобы "Python" и "python" не были двумя разными навыками
             models.UniqueConstraint(Lower("name"), name="unique_skill_name_ci"),
         ]
 
@@ -52,18 +56,15 @@ class User(AbstractBaseUser, PermissionsMixin):
         "email", unique=True,
         error_messages={"unique": "Пользователь с таким email уже зарегистрирован."},
     )
-    name = models.CharField("имя", max_length=124)
-    surname = models.CharField("фамилия", max_length=124)
+    name = models.CharField("имя", max_length=USER_NAME_MAX_LENGTH)
+    surname = models.CharField("фамилия", max_length=USER_NAME_MAX_LENGTH)
     avatar = models.ImageField("аватар", upload_to="avatars/")
-    # null=True потому что при регистрации телефон не спрашивают.
-    # пустой телефон хранится как NULL, тогда unique проверяет только заполненные номера
     phone = models.CharField(
-        "телефон", max_length=12, unique=True, null=True, blank=True,
+        "телефон", max_length=PHONE_MAX_LENGTH, blank=True, default="",
         validators=[validate_phone],
-        error_messages={"unique": "Этот номер телефона уже указан у другого пользователя."},
     )
     github_url = models.URLField("GitHub", blank=True, validators=[validate_github_url])
-    about = models.TextField("о себе", max_length=256, blank=True)
+    about = models.TextField("о себе", max_length=ABOUT_MAX_LENGTH, blank=True)
     skills = models.ManyToManyField(Skill, related_name="users", blank=True,
                                     verbose_name="навыки")
     is_active = models.BooleanField("активен", default=True)
@@ -79,20 +80,17 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name = "пользователь"
         verbose_name_plural = "пользователи"
         ordering = ("-id",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("phone",),
+                condition=~models.Q(phone=""),
+                name="unique_nonempty_user_phone",
+                violation_error_message="Этот номер телефона уже указан у другого пользователя.",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.name} {self.surname} <{self.email}>"
-
-    def get_absolute_url(self):
-        return reverse("users:detail", args=[self.pk])
-
-    def clean(self):
-        # clean() вызывают и мои формы, и админка, причём до проверки unique,
-        # поэтому на дубликаты проверяется уже приведённый к +7 номер
-        super().clean()
-        if self.email:
-            self.email = self.email.lower()
-        self.phone = normalize_phone(self.phone)
 
     def save(self, *args, **kwargs):
         if not self.avatar:
@@ -100,3 +98,12 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.avatar.save(avatar_file.name, avatar_file, save=False)
         self.phone = normalize_phone(self.phone)
         super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("users:detail", args=[self.pk])
+
+    def clean(self):
+        super().clean()
+        if self.email:
+            self.email = self.email.lower()
+        self.phone = normalize_phone(self.phone)

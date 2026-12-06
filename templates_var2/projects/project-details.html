@@ -26,15 +26,7 @@
                 </div>
             </a>
             <div class="project-card-header-right">
-                <span class="project-status-black">
-                    {% if project.status == "open" %}
-                        Открыт
-                    {% elif project.status == "closed" %}
-                        Закрыт
-                    {% else %}
-                        {{ project.status }}
-                    {% endif %}
-                </span>
+                <span class="project-status-black">{{ project.get_status_display }}</span>
             </div>
         </div>
 

@@ -1,16 +1,26 @@
+from http import HTTPStatus
 from io import StringIO
+from tempfile import TemporaryDirectory
+from unittest import enterModuleContext
 
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from users.models import User
-from users.tests import TEMP_MEDIA_ROOT, make_user
 
 from .models import Project
 
 
-@override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
+def setUpModule():
+    media_root = enterModuleContext(TemporaryDirectory())
+    enterModuleContext(override_settings(MEDIA_ROOT=media_root))
+
+
+def make_user(email, name="Иван"):
+    return User.objects.create_user(email=email, name=name, surname="Тестов", password="pass12345")
+
+
 class ProjectPagesTests(TestCase):
     def setUp(self):
         self.owner = make_user("owner@example.com", name="Автор")
@@ -39,14 +49,13 @@ class ProjectPagesTests(TestCase):
         self.assertContains(response, "Описание")
         self.assertNotContains(response, "complete-project-btn")
         self.assertNotContains(response, "participate-btn")
-        self.assertEqual(self.client.get("/projects/999/").status_code, 404)
+        self.assertEqual(self.client.get("/projects/999/").status_code, HTTPStatus.NOT_FOUND)
 
         self.client.force_login(self.owner)
         response = self.client.get(reverse("projects:detail", args=[project.pk]))
         self.assertContains(response, "complete-project-btn")
 
 
-@override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
 class ProjectFormTests(TestCase):
     def setUp(self):
         self.owner = make_user("owner@example.com")
@@ -65,7 +74,6 @@ class ProjectFormTests(TestCase):
         response = self.client.post(reverse("projects:create"), {
             "name": "Новый проект", "description": "", "github_url": "https://github.com/a/b",
             "status": "open",
-            # пробую подменить автора, но поля owner в форме нет, так что не выйдет
             "owner": self.other.pk,
         })
         project = Project.objects.get()
@@ -80,7 +88,7 @@ class ProjectFormTests(TestCase):
         response = self.client.post(reverse("projects:create"), {
             "name": "", "github_url": "https://gitlab.com/a/b", "status": "maybe",
         })
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         form = response.context["form"]
         self.assertEqual(set(form.errors), {"name", "github_url", "status"})
         self.assertContains(response, "github.com")
@@ -102,14 +110,13 @@ class ProjectFormTests(TestCase):
         project = Project.objects.create(name="Чужое", owner=self.owner)
         self.client.force_login(self.other)
         url = reverse("projects:edit", args=[project.pk])
-        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, HTTPStatus.FORBIDDEN)
         self.assertEqual(self.client.post(url, {"name": "Взлом", "status": "open"}).status_code,
-                         403)
+                         HTTPStatus.FORBIDDEN)
         project.refresh_from_db()
         self.assertEqual(project.name, "Чужое")
 
 
-@override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
 class ProjectActionsTests(TestCase):
     def setUp(self):
         self.owner = make_user("owner@example.com")
@@ -124,17 +131,19 @@ class ProjectActionsTests(TestCase):
         response = self.client.post(self.complete_url)
         self.assertEqual(response.json(), {"status": "ok", "project_status": "closed"})
         self.project.refresh_from_db()
-        self.assertEqual(self.project.status, Project.STATUS_CLOSED)
-        # второй раз завершить уже закрытый проект нельзя
-        self.assertEqual(self.client.post(self.complete_url).status_code, 400)
+        self.assertEqual(self.project.status, Project.Status.CLOSED)
+        self.assertEqual(self.client.post(self.complete_url).status_code, HTTPStatus.BAD_REQUEST)
 
     def test_complete_permissions(self):
-        self.assertEqual(self.client.post(self.complete_url).status_code, 401)
+        self.assertEqual(self.client.post(self.complete_url).status_code, HTTPStatus.UNAUTHORIZED)
         self.client.force_login(self.other)
-        self.assertEqual(self.client.post(self.complete_url).status_code, 403)
-        self.assertEqual(self.client.get(self.complete_url).status_code, 405)
+        self.assertEqual(self.client.post(self.complete_url).status_code, HTTPStatus.FORBIDDEN)
+        self.assertEqual(
+            self.client.get(self.complete_url).status_code,
+            HTTPStatus.METHOD_NOT_ALLOWED,
+        )
         self.project.refresh_from_db()
-        self.assertEqual(self.project.status, Project.STATUS_OPEN)
+        self.assertEqual(self.project.status, Project.Status.OPEN)
 
     def test_join_and_leave(self):
         self.client.force_login(self.other)
@@ -146,23 +155,22 @@ class ProjectActionsTests(TestCase):
         self.assertEqual(response.json(), {"status": "ok", "participant": False})
         self.assertNotIn(self.other, self.project.participants.all())
 
-        # адрес без слеша, как в тексте задания
         response = self.client.post(f"/projects/{self.project.pk}/toggle-participate")
         self.assertEqual(response.json()["participant"], True)
 
     def test_guest_and_owner_cannot_toggle(self):
-        self.assertEqual(self.client.post(self.toggle_url).status_code, 401)
+        self.assertEqual(self.client.post(self.toggle_url).status_code, HTTPStatus.UNAUTHORIZED)
         self.client.force_login(self.owner)
-        self.assertEqual(self.client.post(self.toggle_url).status_code, 400)
+        self.assertEqual(self.client.post(self.toggle_url).status_code, HTTPStatus.BAD_REQUEST)
         self.assertIn(self.owner, self.project.participants.all())
 
     def test_cannot_join_closed_project_but_can_leave(self):
         self.project.participants.add(self.other)
-        self.project.status = Project.STATUS_CLOSED
+        self.project.status = Project.Status.CLOSED
         self.project.save()
         newcomer = make_user("new@example.com")
         self.client.force_login(newcomer)
-        self.assertEqual(self.client.post(self.toggle_url).status_code, 400)
+        self.assertEqual(self.client.post(self.toggle_url).status_code, HTTPStatus.BAD_REQUEST)
         self.client.force_login(self.other)
         self.assertEqual(self.client.post(self.toggle_url).json()["participant"], False)
 
@@ -170,18 +178,17 @@ class ProjectActionsTests(TestCase):
         self.client.force_login(self.other)
         for name in ("projects:complete", "projects:toggle_participate"):
             response = self.client.post(reverse(name, args=[999]))
-            self.assertEqual(response.status_code, 404)
+            self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
             self.assertEqual(response.json()["status"], "error")
 
     def test_participate_requires_csrf(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.other)
-        self.assertEqual(client.post(self.toggle_url).status_code, 403)
-        self.assertEqual(client.post(self.complete_url).status_code, 403)
+        self.assertEqual(client.post(self.toggle_url).status_code, HTTPStatus.FORBIDDEN)
+        self.assertEqual(client.post(self.complete_url).status_code, HTTPStatus.FORBIDDEN)
         self.assertNotIn(self.other, self.project.participants.all())
 
 
-@override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
 class AdminTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser(email="root@example.com", password="x",
@@ -201,26 +208,25 @@ class AdminTests(TestCase):
             f"/admin/projects/project/{project.pk}/change/",
         ):
             with self.subTest(url=url):
-                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertEqual(self.client.get(url).status_code, HTTPStatus.OK)
 
     def test_admin_creates_user_and_changes_password(self):
         response = self.client.post("/admin/users/user/add/", {
             "email": "Created@Example.com", "name": "Новый", "surname": "Пользователь",
             "usable_password": "true", "password1": "Strong-pass-1", "password2": "Strong-pass-1",
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
         user = User.objects.get(email="created@example.com")
         self.assertTrue(user.avatar)
 
         response = self.client.post(f"/admin/users/user/{user.pk}/password/", {
             "password1": "Another-pass-2", "password2": "Another-pass-2",
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
         user.refresh_from_db()
         self.assertTrue(user.check_password("Another-pass-2"))
 
 
-@override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
 class DemoDataCommandTests(TestCase):
     def test_command_is_idempotent_and_keeps_user_data(self):
         own = make_user("real@example.com")

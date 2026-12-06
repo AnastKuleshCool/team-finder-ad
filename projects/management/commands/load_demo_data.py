@@ -6,7 +6,6 @@ from users.models import Skill, User
 
 DEMO_PASSWORD = "demo-pass-2025"
 
-# формат: (email, имя, фамилия, навыки, проекты)
 DEMO_USERS = [
     ("anna@demo.teamfinder", "Анна", "Иванова", ["Python", "Django", "PostgreSQL"],
      ["Трекер привычек", "Бот для книжного клуба"]),
@@ -72,12 +71,11 @@ class Command(BaseCommand):
                 project.participants.add(user)
                 projects_created += created
 
-        # добавляю людей в чужие проекты, чтобы списки участников были не пустые
         users = list(User.objects.filter(email__endswith="@demo.teamfinder").order_by("id"))
         for index, user in enumerate(users):
             neighbour = users[(index + 1) % len(users)]
             project = neighbour.owned_projects.order_by("id").first()
-            if project and project.status == Project.STATUS_OPEN:
+            if project and project.status == Project.Status.OPEN:
                 project.participants.add(user)
 
         self.stdout.write(self.style.SUCCESS(
